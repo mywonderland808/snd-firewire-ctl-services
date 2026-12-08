@@ -1756,8 +1756,11 @@ impl TcKonnektSegmentSerdes<StudioHwState> for Studiok48Protocol {
                 let pos = 4 * i;
                 serialize_analog_jack_state(state, &mut raw[pos..(pos + 4)])
             })?;
-        serialize_bool(&params.hp_state[0], &mut raw[48..56]);
-        serialize_bool(&params.hp_state[1], &mut raw[48..56]);
+        // Phone 1/2 are adjacent quadlets — must not share a slice (serialize_bool
+        // only writes the first 4 bytes; a shared 8-byte range left Phone 2 stale
+        // and overwrote Phone 1 with Phone 2 on every hardware-state write).
+        serialize_bool(&params.hp_state[0], &mut raw[48..52]);
+        serialize_bool(&params.hp_state[1], &mut raw[52..56]);
         serialize_fw_led_state(&params.firewire_led, &mut raw[56..60])?;
         serialize_bool(&params.valid_master_level, &mut raw[60..64]);
         Ok(())
@@ -2063,6 +2066,19 @@ mod test {
         state.fallback_to_master_enable = true;
         state.fallback_to_master_duration = 1000;
         state.effect_button_mode = RemoteEffectButtonMode::Midi;
+        assert_segment_roundtrip(&state);
+    }
+
+    #[test]
+    fn studio_segment_roundtrip_hw_state_hp_independent() {
+        // Phone 1 inserted / Phone 2 empty must survive write-back (LED / hw-state).
+        let mut state = StudioHwState::default();
+        state.hp_state = [true, false];
+        state.valid_master_level = true;
+        state.analog_jack_states[0] = StudioAnalogJackState::FrontInserted;
+        state.analog_jack_states[4] = StudioAnalogJackState::RearSelected;
+        assert_segment_roundtrip(&state);
+        state.hp_state = [false, true];
         assert_segment_roundtrip(&state);
     }
 
