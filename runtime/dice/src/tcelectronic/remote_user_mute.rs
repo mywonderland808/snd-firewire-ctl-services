@@ -107,11 +107,7 @@ impl RemoteUserMuteMirror {
     }
 
     /// Apply userspace ``mixer-input-gain`` write, updating firmware params and shadow gains.
-    pub fn apply_mixer_input_gain_write(
-        &mut self,
-        params: &mut StudioMixerState,
-        written: &[i32],
-    ) {
+    pub fn apply_mixer_input_gain_write(&mut self, params: &mut StudioMixerState, written: &[i32]) {
         if written.len() > MIXER_MONITOR_CHANNEL_COUNT {
             warn!(
                 "mixer-input-gain write has {} values; using first {}",
@@ -157,10 +153,7 @@ impl RemoteUserMuteMirror {
 }
 
 fn mixer_monitor_src_params(state: &StudioMixerState) -> impl Iterator<Item = &MonitorSrcParam> {
-    state
-        .src_pairs
-        .iter()
-        .flat_map(|pair| pair.params.iter())
+    state.src_pairs.iter().flat_map(|pair| pair.params.iter())
 }
 
 fn gain_to_main(state: &StudioMixerState, ch: usize) -> i32 {
@@ -275,7 +268,10 @@ mod tests {
         written[12] = MIXER_INPUT_GAIN_MIN;
         mirror.apply_mixer_input_gain_write(&mut mixer, &written);
         assert!(mixer.mutes_high[0]);
-        assert_eq!(mixer.src_pairs[6].params[0].gain_to_main, MIXER_INPUT_GAIN_MIN);
+        assert_eq!(
+            mixer.src_pairs[6].params[0].gain_to_main,
+            MIXER_INPUT_GAIN_MIN
+        );
         assert_eq!(mirror.saved_gains[12], Some(-200));
     }
 
