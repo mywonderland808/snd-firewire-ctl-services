@@ -186,12 +186,44 @@ impl CardCntr {
         value_count: usize,
         unlock: bool,
     ) -> Result<Vec<ElemId>, Error> {
+        self.add_bool_elems_with_access(
+            elem_id,
+            elem_count,
+            value_count,
+            unlock,
+            ElemAccessFlag::READ | ElemAccessFlag::WRITE | ElemAccessFlag::VOLATILE,
+        )
+    }
+
+    /// Read-only volatile bools (jack sense / status) — soft ``cset`` must not stick.
+    pub fn add_ro_bool_elems(
+        &mut self,
+        elem_id: &ElemId,
+        elem_count: usize,
+        value_count: usize,
+        unlock: bool,
+    ) -> Result<Vec<ElemId>, Error> {
+        self.add_bool_elems_with_access(
+            elem_id,
+            elem_count,
+            value_count,
+            unlock,
+            ElemAccessFlag::READ | ElemAccessFlag::VOLATILE,
+        )
+    }
+
+    fn add_bool_elems_with_access(
+        &mut self,
+        elem_id: &ElemId,
+        elem_count: usize,
+        value_count: usize,
+        unlock: bool,
+        access: ElemAccessFlag,
+    ) -> Result<Vec<ElemId>, Error> {
         let _entry = debug_span!("boolean").entered();
 
         let elem_info = ElemInfoBoolean::new();
         elem_info.set_value_count(value_count as u32);
-
-        let access = ElemAccessFlag::READ | ElemAccessFlag::WRITE | ElemAccessFlag::VOLATILE;
         elem_info.set_access(access);
 
         let res = self.register_elems(&elem_id, elem_count, &elem_info, None, unlock);

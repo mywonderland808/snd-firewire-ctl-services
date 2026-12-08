@@ -3012,14 +3012,16 @@ impl HwStateCtl {
             )
             .map(|mut elem_id_list| self.1.append(&mut elem_id_list))?;
 
+        // Jack / master-level status is firmware-owned — register read-only so a
+        // soft amixer cset cannot stick and look like both phones are inserted.
         let elem_id = ElemId::new_by_name(ElemIfaceType::Card, 0, 0, HP_JACK_STATE_NAME, 0);
         card_cntr
-            .add_bool_elems(&elem_id, 1, 2, false)
+            .add_ro_bool_elems(&elem_id, 1, 2, false)
             .map(|mut elem_id_list| self.1.append(&mut elem_id_list))?;
 
         let elem_id = ElemId::new_by_name(ElemIfaceType::Card, 0, 0, VALID_MASTER_LEVEL_NAME, 0);
         card_cntr
-            .add_bool_elems(&elem_id, 1, 1, false)
+            .add_ro_bool_elems(&elem_id, 1, 1, false)
             .map(|mut elem_id_list| self.1.append(&mut elem_id_list))?;
 
         Ok(())
