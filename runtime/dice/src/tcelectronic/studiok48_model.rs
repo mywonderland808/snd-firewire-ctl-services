@@ -341,7 +341,8 @@ impl Studiok48Model {
     fn cache_program_slot_recall_segments(&mut self, node: &FwNode) -> Result<(), Error> {
         self.lineout_ctl.cache(&mut self.req, node, TIMEOUT_MS)?;
         self.config_ctl.cache(&mut self.req, node, TIMEOUT_MS)?;
-        self.mixer_state_ctl.cache(&mut self.req, node, TIMEOUT_MS)?;
+        self.mixer_state_ctl
+            .cache(&mut self.req, node, TIMEOUT_MS)?;
         self.phys_out_ctl.cache(&mut self.req, node, TIMEOUT_MS)?;
         Ok(())
     }
@@ -349,8 +350,10 @@ impl Studiok48Model {
     /// Reverb and channel-strip state is published on recall but never compared, so it is
     /// read once when the recall settles rather than on every poll.
     fn cache_program_slot_effect_segments(&mut self, node: &FwNode) -> Result<(), Error> {
-        self.reverb_state_ctl.cache(&mut self.req, node, TIMEOUT_MS)?;
-        self.ch_strip_state_ctl.cache(&mut self.req, node, TIMEOUT_MS)?;
+        self.reverb_state_ctl
+            .cache(&mut self.req, node, TIMEOUT_MS)?;
+        self.ch_strip_state_ctl
+            .cache(&mut self.req, node, TIMEOUT_MS)?;
         Ok(())
     }
 
@@ -465,11 +468,7 @@ impl Studiok48Model {
         .any(|list| Self::elem_in_list(elem_id, list))
     }
 
-    fn sync_elem_value(
-        &mut self,
-        card_cntr: &mut CardCntr,
-        elem_id: &ElemId,
-    ) -> Result<(), Error> {
+    fn sync_elem_value(&mut self, card_cntr: &mut CardCntr, elem_id: &ElemId) -> Result<(), Error> {
         let mut val = ElemValue::new();
         if !self.read(elem_id, &mut val)? {
             return Ok(());
@@ -520,8 +519,7 @@ impl NotifyModel<(SndDice, FwNode), u32> for Studiok48Model {
                 .parse_notification(&self.req, node, msg, TIMEOUT_MS)?;
             self.mixer_state_ctl
                 .cache(&mut self.req, node, TIMEOUT_MS)?;
-            self.phys_out_ctl
-                .cache(&mut self.req, node, TIMEOUT_MS)?;
+            self.phys_out_ctl.cache(&mut self.req, node, TIMEOUT_MS)?;
         }
 
         self.config_ctl
@@ -649,22 +647,26 @@ impl LineoutCtl {
         let labels =
             elements_to_str_vector(&Self::NOMINAL_SIGNAL_LEVELS, nominal_signal_level_to_str);
 
-        let elem_id = ElemId::new_by_name(ElemIfaceType::Mixer, 0, 0, LINE_IN_45_SENSITIVITY_NAME, 0);
+        let elem_id =
+            ElemId::new_by_name(ElemIfaceType::Mixer, 0, 0, LINE_IN_45_SENSITIVITY_NAME, 0);
         card_cntr
             .add_enum_elems(&elem_id, 1, 1, &labels, None, true)
             .map(|mut elem_id_list| self.1.append(&mut elem_id_list))?;
 
-        let elem_id = ElemId::new_by_name(ElemIfaceType::Mixer, 0, 0, LINE_IN_67_SENSITIVITY_NAME, 0);
+        let elem_id =
+            ElemId::new_by_name(ElemIfaceType::Mixer, 0, 0, LINE_IN_67_SENSITIVITY_NAME, 0);
         card_cntr
             .add_enum_elems(&elem_id, 1, 1, &labels, None, true)
             .map(|mut elem_id_list| self.1.append(&mut elem_id_list))?;
 
-        let elem_id = ElemId::new_by_name(ElemIfaceType::Mixer, 0, 0, LINE_IN_89_SENSITIVITY_NAME, 0);
+        let elem_id =
+            ElemId::new_by_name(ElemIfaceType::Mixer, 0, 0, LINE_IN_89_SENSITIVITY_NAME, 0);
         card_cntr
             .add_enum_elems(&elem_id, 1, 1, &labels, None, true)
             .map(|mut elem_id_list| self.1.append(&mut elem_id_list))?;
 
-        let elem_id = ElemId::new_by_name(ElemIfaceType::Mixer, 0, 0, LINE_IN_1011_SENSITIVITY_NAME, 0);
+        let elem_id =
+            ElemId::new_by_name(ElemIfaceType::Mixer, 0, 0, LINE_IN_1011_SENSITIVITY_NAME, 0);
         card_cntr
             .add_enum_elems(&elem_id, 1, 1, &labels, None, true)
             .map(|mut elem_id_list| self.1.append(&mut elem_id_list))?;
@@ -785,19 +787,9 @@ impl RemoteCtl {
 
     /// TC Near Remote fallback times (wire: milliseconds). "Never" is [`FALLBACK_TO_MASTER_ENABLE_NAME`].
     const FALLBACK_DURATION_LABELS: [&'static str; 9] = [
-        "1.0 s",
-        "1.5 s",
-        "2.0 s",
-        "2.5 s",
-        "3.0 s",
-        "4.0 s",
-        "5.0 s",
-        "7.5 s",
-        "10.0 s",
+        "1.0 s", "1.5 s", "2.0 s", "2.5 s", "3.0 s", "4.0 s", "5.0 s", "7.5 s", "10.0 s",
     ];
-    const FALLBACK_DURATIONS_MS: [u32; 9] = [
-        1000, 1500, 2000, 2500, 3000, 4000, 5000, 7500, 10000,
-    ];
+    const FALLBACK_DURATIONS_MS: [u32; 9] = [1000, 1500, 2000, 2500, 3000, 4000, 5000, 7500, 10000];
 
     fn fallback_duration_ms_to_index(ms: u32) -> u32 {
         if let Some(pos) = Self::FALLBACK_DURATIONS_MS.iter().position(|&d| d == ms) {
@@ -868,14 +860,7 @@ impl RemoteCtl {
             0,
         );
         card_cntr
-            .add_enum_elems(
-                &elem_id,
-                1,
-                1,
-                &Self::FALLBACK_DURATION_LABELS,
-                None,
-                true,
-            )
+            .add_enum_elems(&elem_id, 1, 1, &Self::FALLBACK_DURATION_LABELS, None, true)
             .map(|mut elem_id_list| self.1.append(&mut elem_id_list))?;
 
         let labels = elements_to_str_vector(&Self::KNOB_PUSH_MODES, knob_push_mode_to_str);
@@ -1431,7 +1416,13 @@ impl MixerStateCtl {
     fn load(&mut self, card_cntr: &mut CardCntr) -> Result<(), Error> {
         let pair_labels = generate_channel_pair_labels("Mixer-source", self.0.data.src_pairs.len());
         let item_labels = elements_to_str_vector(&Self::SRC_PAIR_MODES, src_pair_mode_to_str);
-        self.state_add_elem_enum(card_cntr, SRC_PAIR_MODE_NAME, 1, pair_labels.len(), &item_labels)?;
+        self.state_add_elem_enum(
+            card_cntr,
+            SRC_PAIR_MODE_NAME,
+            1,
+            pair_labels.len(),
+            &item_labels,
+        )?;
         self.state_add_elem_bool(card_cntr, SRC_STEREO_LINK_NAME, 1, pair_labels.len())?;
 
         let ch_labels = generate_channel_labels("Mixer-source", self.0.data.src_pairs.len() * 2);
@@ -3257,7 +3248,10 @@ mod tests {
 
     #[test]
     fn poll_throttle_spaces_device_reads() {
-        assert!(program_slot_poll_due(None), "first poll must not be delayed");
+        assert!(
+            program_slot_poll_due(None),
+            "first poll must not be delayed"
+        );
         assert!(
             !program_slot_poll_due(Some(Instant::now())),
             "a poll that just ran must not read the device again"
