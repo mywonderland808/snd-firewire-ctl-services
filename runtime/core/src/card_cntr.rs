@@ -381,34 +381,59 @@ impl CardCntr {
                     eid.iface() == elem_id.iface()
                 }).collect();
 
+                // Orphans from a killed ctl-service (or an elem_count bump) can leave
+                // the wrong number of elements. Replace when nothing owns/locks them.
                 if elem_id_list.len() != elem_count {
-                    // The count of elements is unexpected.
-                    let label = format!("{} is already added however the count is unexpected.", elem_id.name());
-                    return Err(Error::new(FileError::Inval, &label));
-                }
-
-                elem_id_list.iter().try_for_each(|elem_id| {
-                    let info = self.card.elem_info(elem_id)?;
-
-                    if info.as_ref().access().contains(ElemAccessFlag::OWNER) {
-                        // Programming error.
-                        let label = format!("{} is already added by runtime.", elem_id.name());
-                        Err(Error::new(FileError::Inval, &label))
-                    } else if info.as_ref().access().contains(ElemAccessFlag::LOCK) {
-                        // The other process locks the element.
-                        let label = format!("{} is locked by the other process.", elem_id.name());
-                        Err(Error::new(FileError::Inval, &label))
-                    } else if info.as_ref().elem_type() != elem_info.as_ref().elem_type() {
-                        // The existent element has unexpected type.
-                        let label = format!("{} is already added but has unexpected type.", elem_id.name());
-                        Err(Error::new(FileError::Inval, &label))
-                    } else {
-                        Ok(())
+                    let mut replaceable = true;
+                    for eid in &elem_id_list {
+                        let info = self.card.elem_info(eid)?;
+                        let access = info.as_ref().access();
+                        if access.contains(ElemAccessFlag::OWNER)
+                            || access.contains(ElemAccessFlag::LOCK)
+                        {
+                            replaceable = false;
+                            break;
+                        }
                     }
-                })?;
+                    if !replaceable {
+                        let label = format!(
+                            "{} is already added however the count is unexpected.",
+                            elem_id.name()
+                        );
+                        return Err(Error::new(FileError::Inval, &label));
+                    }
+                    // remove_elems drops one numid; clear every leftover index.
+                    for eid in &elem_id_list {
+                        let _ = self.card.remove_elems(eid);
+                    }
+                    self.card.add_elems(elem_id, elem_count as u32, elem_info)?
+                } else {
+                    elem_id_list.iter().try_for_each(|elem_id| {
+                        let info = self.card.elem_info(elem_id)?;
 
-                // Reuse the list of element identifiers.
-                elem_id_list
+                        if info.as_ref().access().contains(ElemAccessFlag::OWNER) {
+                            // Programming error.
+                            let label = format!("{} is already added by runtime.", elem_id.name());
+                            Err(Error::new(FileError::Inval, &label))
+                        } else if info.as_ref().access().contains(ElemAccessFlag::LOCK) {
+                            // The other process locks the element.
+                            let label = format!("{} is locked by the other process.", elem_id.name());
+                            Err(Error::new(FileError::Inval, &label))
+                        } else if info.as_ref().elem_type() != elem_info.as_ref().elem_type() {
+                            // The existent element has unexpected type.
+                            let label = format!(
+                                "{} is already added but has unexpected type.",
+                                elem_id.name()
+                            );
+                            Err(Error::new(FileError::Inval, &label))
+                        } else {
+                            Ok(())
+                        }
+                    })?;
+
+                    // Reuse the list of element identifiers.
+                    elem_id_list
+                }
             }
             None => {
                 self.card.add_elems(elem_id, elem_count as u32, elem_info)
