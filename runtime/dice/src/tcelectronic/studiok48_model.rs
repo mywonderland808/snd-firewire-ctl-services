@@ -207,6 +207,12 @@ impl NotifyModel<(SndDice, FwNode), u32> for Studiok48Model {
             .parse_notification(&self.req, node, msg, TIMEOUT_MS)?;
         self.phys_out_ctl
             .parse_notification(&self.req, node, msg, TIMEOUT_MS)?;
+        // Master/Dim live in phys-out but raise remote-controller notify
+        // (0x08000000), not PHYS_OUT — force-cache phys-out on that bit.
+        if msg & STUDIO_REMOTE_CONTROLLER_NOTIFY_FLAG > 0 {
+            self.phys_out_ctl
+                .cache(&mut self.req, node, TIMEOUT_MS)?;
+        }
         self.reverb_state_ctl
             .parse_notification(&self.req, node, msg, TIMEOUT_MS)?;
         self.ch_strip_state_ctl
