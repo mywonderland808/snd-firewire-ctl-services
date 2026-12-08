@@ -3123,11 +3123,11 @@ impl Studiok48Model {
         self.remote_ctl.0.data.fallback_to_master_duration = ms;
     }
 
-    fn test_user_assign(&mut self, user: usize, src: SrcEntry) {
+    fn test_user_assign(&mut self, user: usize, src: MixerSrcEntry) {
         self.remote_ctl.0.data.user_assigns[user] = src;
     }
 
-    fn test_mixer_source_at(&mut self, ch: usize, src: SrcEntry, gain: i32) {
+    fn test_mixer_source_at(&mut self, ch: usize, src: MixerSrcEntry, gain: i32) {
         let pair = ch / 2;
         let slot = ch % 2;
         self.mixer_state_ctl.0.data.src_pairs[pair].params[slot].src = src;
@@ -3295,8 +3295,8 @@ mod tests {
     #[test]
     fn mixer_input_gain_overlays_mutes_high_for_user_slot() {
         let mut model = Studiok48Model::default();
-        model.test_user_assign(2, SrcEntry::Analog(8));
-        model.test_mixer_source_at(12, SrcEntry::Analog(8), -200);
+        model.test_user_assign(2, MixerSrcEntry::Analog(8));
+        model.test_mixer_source_at(12, MixerSrcEntry::Analog(8), -200);
         model.test_mutes_high(12, true);
 
         let elem_id = ElemId::new_by_name(ElemIfaceType::Mixer, 0, 0, SRC_GAIN_NAME, 0);
@@ -3308,8 +3308,8 @@ mod tests {
     #[test]
     fn mixer_input_gain_overlays_user_remote_meter_latch() {
         let mut model = Studiok48Model::default();
-        model.test_user_assign(2, SrcEntry::Analog(8));
-        model.test_mixer_source_at(12, SrcEntry::Analog(8), -200);
+        model.test_user_assign(2, MixerSrcEntry::Analog(8));
+        model.test_mixer_source_at(12, MixerSrcEntry::Analog(8), -200);
         model.test_user_remote_latch(2, true);
 
         let elem_id = ElemId::new_by_name(ElemIfaceType::Mixer, 0, 0, SRC_GAIN_NAME, 0);
@@ -3321,8 +3321,8 @@ mod tests {
     #[test]
     fn program_slot_sync_clears_remote_gain_shadow() {
         let mut model = Studiok48Model::default();
-        model.test_user_assign(2, SrcEntry::Analog(8));
-        model.test_mixer_source_at(12, SrcEntry::Analog(8), -200);
+        model.test_user_assign(2, MixerSrcEntry::Analog(8));
+        model.test_mixer_source_at(12, MixerSrcEntry::Analog(8), -200);
         model.test_mutes_high(12, true);
 
         let elem_id = ElemId::new_by_name(ElemIfaceType::Mixer, 0, 0, SRC_GAIN_NAME, 0);
