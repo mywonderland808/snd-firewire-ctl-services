@@ -292,7 +292,9 @@ const STUDIO_CH_STRIP_NOTIFY_23_CHANGE: u32 = 0x00800000;
 // NOTE: 0x01000000 is for tuner.
 // NOTE: 0x02000000 is unidentified.
 const STUDIO_HW_STATE_NOTIFY_FLAG: u32 = 0x04000000;
-// NOTE: 0x08000000 is for remote controller.
+/// Live remote-controller notify (Master/Dim etc.); distinct from remote segment
+/// notify (`0x00020000`).
+pub const STUDIO_REMOTE_CONTROLLER_NOTIFY_FLAG: u32 = 0x08000000;
 
 /// Line output level.
 #[derive(Debug, Copy, Clone, PartialEq, Eq)]
