@@ -1979,4 +1979,16 @@ mod test {
     fn studio_segment_roundtrip_ch_strip_default() {
         assert_segment_roundtrip::<StudioChStripStates>(&StudioChStripStates::default());
     }
+
+    #[test]
+    fn studio_remote_controller_notify_distinct_from_phys_out_and_remote() {
+        // Live Master/Dim raises 0x08000000; phys-out and remote-segment use other bits.
+        assert_eq!(STUDIO_REMOTE_CONTROLLER_NOTIFY_FLAG, 0x08000000);
+        assert_ne!(STUDIO_REMOTE_CONTROLLER_NOTIFY_FLAG, STUDIO_PHYS_OUT_NOTIFY_FLAG);
+        assert_ne!(STUDIO_REMOTE_CONTROLLER_NOTIFY_FLAG, STUDIO_REMOTE_NOTIFY_FLAG);
+        assert_eq!(
+            <Studiok48Protocol as TcKonnektNotifiedSegmentOperation<StudioPhysOut>>::NOTIFY_FLAG,
+            STUDIO_PHYS_OUT_NOTIFY_FLAG
+        );
+    }
 }
