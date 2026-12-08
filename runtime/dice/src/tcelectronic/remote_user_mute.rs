@@ -236,9 +236,9 @@ mod tests {
     #[test]
     fn quiet_fader_is_not_remote_mute_overlay() {
         let mut remote = StudioRemote::default();
-        remote.user_assigns[2] = SrcEntry::Analog(8);
+        remote.user_assigns[2] = MixerSrcEntry::Analog(8);
         let meter = StudioRemoteMeter::default();
-        let mut mixer = mixer_with_source_at(12, SrcEntry::Analog(8));
+        let mut mixer = mixer_with_source_at(12, MixerSrcEntry::Analog(8));
         mixer.src_pairs[6].params[0].gain_to_main = -619;
 
         let mut mirror = RemoteUserMuteMirror::default();
@@ -281,7 +281,7 @@ mod tests {
 
     #[test]
     fn write_mid_low_level_is_not_mute_duck() {
-        let mut mixer = mixer_with_source_at(12, SrcEntry::Analog(8));
+        let mut mixer = mixer_with_source_at(12, MixerSrcEntry::Analog(8));
         let mut mirror = RemoteUserMuteMirror::default();
         let mut written = [-200i32; 24];
         written[12] = -500;
@@ -293,7 +293,7 @@ mod tests {
 
     #[test]
     fn write_level_clears_prior_mutes_high() {
-        let mut mixer = mixer_with_source_at(12, SrcEntry::Analog(8));
+        let mut mixer = mixer_with_source_at(12, MixerSrcEntry::Analog(8));
         mixer.mutes_high[0] = true;
         mixer.src_pairs[6].params[0].gain_to_main = MIXER_INPUT_GAIN_MIN;
         let mut mirror = RemoteUserMuteMirror {
@@ -333,7 +333,7 @@ mod tests {
 
     #[test]
     fn write_unmute_with_explicit_level() {
-        let mut mixer = mixer_with_source_at(12, SrcEntry::Analog(8));
+        let mut mixer = mixer_with_source_at(12, MixerSrcEntry::Analog(8));
         mixer.mutes_high[0] = true;
         mixer.src_pairs[6].params[0].gain_to_main = MIXER_INPUT_GAIN_MIN;
         let mut mirror = RemoteUserMuteMirror {
