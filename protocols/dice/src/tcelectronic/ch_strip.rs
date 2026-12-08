@@ -260,13 +260,13 @@ pub(crate) fn deserialize_ch_strip_states(
 /// Meter entry of channel strip effect.
 #[derive(Default, Debug, Copy, Clone, PartialEq, Eq)]
 pub struct ChStripMeter {
-    /// Input meter. -72..0 (-72.0..0.0 dB)
+    /// Pre-FX input level. −1000..0 (−72.0..0.0 dB in 0.1 dB steps).
     pub input: i32,
-    /// Limit meter. -12..0 (-12.0..0.0 dB)
+    /// Post-FX output level on Studio K48 (field name is historical). −1000..0.
     pub limit: i32,
-    /// Output meter. -72..0 (-72.0..0.0 dB)
+    /// Unused / always 0 on Studio K48 in current dumps (historical “output”).
     pub output: i32,
-    /// Gain meter at low/middle/high frequency. -24..18 (-24.0..18.0 dB)
+    /// Band meters low/mid/high. −240..180 (−24.0..18.0 dB in 0.1 dB steps).
     pub gains: [i32; 3],
 }
 
