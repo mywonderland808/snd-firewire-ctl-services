@@ -732,17 +732,19 @@ where
     _phantom: PhantomData<T>,
 }
 
-const LIMIT_METER_MIN: i32 = -12;
-const LIMIT_METER_MAX: i32 = 0;
+// Limit/GR meter as positive dB of reduction (0 = none … 12 = full scale).
+// Derived from wire input vs post-FX level — see read() mapping.
+const LIMIT_METER_MIN: i32 = 0;
+const LIMIT_METER_MAX: i32 = 12;
 const LIMIT_METER_STEP: i32 = 1;
 const LIMIT_METER_TLV: DbInterval = DbInterval {
-    min: -1200,
-    max: 0,
+    min: 0,
+    max: 1200,
     linear: false,
     mute_avail: false,
 };
 
-const INOUT_METER_MIN: i32 = -72;
+const INOUT_METER_MIN: i32 = -1000;
 const INOUT_METER_MAX: i32 = 0;
 const INOUT_METER_STEP: i32 = 1;
 const INOUT_METER_TLV: DbInterval = DbInterval {
@@ -752,8 +754,10 @@ const INOUT_METER_TLV: DbInterval = DbInterval {
     mute_avail: false,
 };
 
-const GAIN_METER_MIN: i32 = -24;
-const GAIN_METER_MAX: i32 = 18;
+// Band-gain meters in 0.1 dB ints for −24..+18 dB. The old −24..18 dB-as-int
+// bounds rejected values like −240 (floor), same failure mode as In/Out.
+const GAIN_METER_MIN: i32 = -240;
+const GAIN_METER_MAX: i32 = 180;
 const GAIN_METER_STEP: i32 = 1;
 const GAIN_METER_TLV: DbInterval = DbInterval {
     min: -2400,
@@ -761,6 +765,18 @@ const GAIN_METER_TLV: DbInterval = DbInterval {
     linear: false,
     mute_avail: false,
 };
+
+/// Firmware reports 0 for a strip with no source (and for inactive band
+/// meters), which would otherwise display as 0 dBFS. Map it to the meter floor
+/// so silence reads as silence; a true full-scale reading is indistinguishable
+/// and stays rare — the same trade-off already used for the gain bands.
+fn inout_meter_floor(value: i32) -> i32 {
+    if value == 0 {
+        INOUT_METER_MIN
+    } else {
+        value
+    }
+}
 
 impl<T, U> ChStripMeterCtl<T, U>
 where
@@ -799,13 +815,6 @@ where
                 INOUT_METER_STEP,
                 INOUT_METER_TLV,
             ),
-            (
-                GAIN_METER_NAME,
-                GAIN_METER_MIN,
-                GAIN_METER_MAX,
-                GAIN_METER_STEP,
-                GAIN_METER_TLV,
-            ),
         ]
         .iter()
         .try_for_each(|&(name, min, max, step, tlv)| {
@@ -822,37 +831,99 @@ where
                     false,
                 )
                 .map(|mut elem_id_list| self.elem_id_list.append(&mut elem_id_list))
-        })
+        })?;
+
+        // Gain meter: three bands (low/mid/high), matching ChStripMeter.gains.
+        let elem_id = ElemId::new_by_name(ElemIfaceType::Mixer, 0, 0, GAIN_METER_NAME, 0);
+        card_cntr
+            .add_int_elems(
+                &elem_id,
+                3,
+                GAIN_METER_MIN,
+                GAIN_METER_MAX,
+                GAIN_METER_STEP,
+                count,
+                Some(&Into::<Vec<u32>>::into(GAIN_METER_TLV)),
+                false,
+            )
+            .map(|mut elem_id_list| self.elem_id_list.append(&mut elem_id_list))
     }
 
     pub fn read(&self, elem_id: &ElemId, elem_value: &mut ElemValue) -> Result<bool, Error> {
         match elem_id.name().as_str() {
             INPUT_METER_NAME => {
                 let params = self.segment.data.as_ref();
-                let vals: Vec<i32> = params.iter().map(|param| param.input).collect();
+                let vals: Vec<i32> = params
+                    .iter()
+                    .map(|param| inout_meter_floor(param.input))
+                    .collect();
                 elem_value.set_int(&vals);
                 Ok(true)
             }
+            // Live Studio K48 wire layout (0.1 dB ints), confirmed by limiter test:
+            //   word0 (`input`)  = pre-FX level
+            //   word1 (`limit`)  = post-FX level (drops when limiter engages)
+            //   word2 (`output`) = always 0 on this hardware (unused here)
+            // Expose post-FX level as Out; expose GR as max(0, in−out)/10 dB.
             LIMIT_METER_NAME => {
                 let params = self.segment.data.as_ref();
-                let vals: Vec<i32> = params.iter().map(|param| param.limit).collect();
+                let vals: Vec<i32> = params
+                    .iter()
+                    .map(|param| {
+                        let gr_db = (param.input - param.limit) / 10;
+                        gr_db.clamp(LIMIT_METER_MIN, LIMIT_METER_MAX)
+                    })
+                    .collect();
                 elem_value.set_int(&vals);
                 Ok(true)
             }
             OUTPUT_METER_NAME => {
                 let params = self.segment.data.as_ref();
-                let vals: Vec<i32> = params.iter().map(|param| param.output).collect();
+                let vals: Vec<i32> = params
+                    .iter()
+                    .map(|param| inout_meter_floor(param.limit))
+                    .collect();
                 elem_value.set_int(&vals);
                 Ok(true)
             }
             GAIN_METER_NAME => {
                 let idx = elem_id.index() as usize;
                 let params = self.segment.data.as_ref();
-                let vals: Vec<i32> = params.iter().map(|param| param.gains[idx]).collect();
+                // Firmware leaves inactive band meters at 0 (which would read as
+                // mid-scale on −240..180). Treat 0 as the −24 dB floor.
+                let vals: Vec<i32> = params
+                    .iter()
+                    .map(|param| {
+                        let g = param.gains[idx];
+                        if g == 0 {
+                            GAIN_METER_MIN
+                        } else {
+                            g
+                        }
+                    })
+                    .collect();
                 elem_value.set_int(&vals);
                 Ok(true)
             }
             _ => Ok(false),
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn inactive_inout_meter_reads_floor() {
+        // No source / inactive strip: firmware reports 0, which must not show
+        // up as 0 dBFS on the In/Out meters.
+        assert_eq!(inout_meter_floor(0), INOUT_METER_MIN);
+    }
+
+    #[test]
+    fn live_inout_meter_value_passes_through() {
+        assert_eq!(inout_meter_floor(-367), -367);
+        assert_eq!(inout_meter_floor(-1), -1);
     }
 }
