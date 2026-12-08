@@ -2091,9 +2091,9 @@ mod test {
 
         let mut raw = vec![0u8; segment_size::<StudioMixerMeter>()];
         // Simulate device: reserved quad 0 (= 0 dBFS), then payload.
-        raw[0..4].copy_from_slice(&0i32.to_le_bytes());
-        raw[4..8].copy_from_slice(&(-100i32).to_le_bytes());
-        raw[8..12].copy_from_slice(&(-999i32).to_le_bytes());
+        raw[0..4].copy_from_slice(&0i32.to_be_bytes());
+        raw[4..8].copy_from_slice(&(-100i32).to_be_bytes());
+        raw[8..12].copy_from_slice(&(-999i32).to_be_bytes());
         let mut decoded = StudioMixerMeter::default();
         segment_deserialize(&mut decoded, &raw);
         assert_eq!(decoded.src_inputs[0], -100);
