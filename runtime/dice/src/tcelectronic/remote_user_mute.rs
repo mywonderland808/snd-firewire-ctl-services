@@ -182,7 +182,7 @@ fn set_gain_to_main(state: &mut StudioMixerState, ch: usize, val: i32) {
 mod tests {
     use super::*;
 
-    fn mixer_with_source_at(ch: usize, src: SrcEntry) -> StudioMixerState {
+    fn mixer_with_source_at(ch: usize, src: MixerSrcEntry) -> StudioMixerState {
         let mut mixer = StudioMixerState::default();
         let pair = ch / 2;
         let slot = ch % 2;
@@ -194,9 +194,9 @@ mod tests {
     #[test]
     fn user_button_maps_patch_slot() {
         let mut remote = StudioRemote::default();
-        remote.user_assigns[2] = SrcEntry::Analog(8); // Analog-9
+        remote.user_assigns[2] = MixerSrcEntry::Analog(8); // Analog-9
 
-        let mixer = mixer_with_source_at(12, SrcEntry::Analog(8));
+        let mixer = mixer_with_source_at(12, MixerSrcEntry::Analog(8));
 
         let map = RemoteUserMuteMirror::user_button_for_channel(&remote, &mixer);
         assert_eq!(map[12], Some(2));
@@ -207,7 +207,7 @@ mod tests {
     fn mutes_high_ducks_alsa_gain() {
         let remote = StudioRemote::default();
         let meter = StudioRemoteMeter::default();
-        let mut mixer = mixer_with_source_at(12, SrcEntry::Analog(8));
+        let mut mixer = mixer_with_source_at(12, MixerSrcEntry::Analog(8));
         mixer.mutes_high[0] = true;
 
         let mut mirror = RemoteUserMuteMirror::default();
@@ -219,12 +219,12 @@ mod tests {
     #[test]
     fn user_meter_latch_ducks_assigned_channel() {
         let mut remote = StudioRemote::default();
-        remote.user_assigns[2] = SrcEntry::Analog(8);
+        remote.user_assigns[2] = MixerSrcEntry::Analog(8);
 
         let mut meter = StudioRemoteMeter::default();
         meter.user_mutes[2] = true;
 
-        let mixer = mixer_with_source_at(12, SrcEntry::Analog(8));
+        let mixer = mixer_with_source_at(12, MixerSrcEntry::Analog(8));
         let mut mirror = RemoteUserMuteMirror::default();
         let vals = mirror.overlay_mixer_input_gain(&mixer, &remote, &meter);
         assert_eq!(vals[12], MIXER_INPUT_GAIN_MIN);
@@ -234,7 +234,7 @@ mod tests {
     fn unmute_restores_saved_gain() {
         let remote = StudioRemote::default();
         let meter = StudioRemoteMeter::default();
-        let mut mixer = mixer_with_source_at(12, SrcEntry::Analog(8));
+        let mut mixer = mixer_with_source_at(12, MixerSrcEntry::Analog(8));
         mixer.mutes_high[0] = false;
         mixer.src_pairs[6].params[0].gain_to_main = MIXER_INPUT_GAIN_MIN;
 
@@ -252,7 +252,7 @@ mod tests {
 
     #[test]
     fn write_duck_sets_mutes_high() {
-        let mut mixer = mixer_with_source_at(12, SrcEntry::Analog(8));
+        let mut mixer = mixer_with_source_at(12, MixerSrcEntry::Analog(8));
         let mut mirror = RemoteUserMuteMirror::default();
         let mut written = [-200i32; 24];
         written[12] = MIXER_INPUT_GAIN_MIN;
@@ -264,7 +264,7 @@ mod tests {
 
     #[test]
     fn write_duck_at_remote_threshold() {
-        let mut mixer = mixer_with_source_at(12, SrcEntry::Analog(8));
+        let mut mixer = mixer_with_source_at(12, MixerSrcEntry::Analog(8));
         let mut mirror = RemoteUserMuteMirror::default();
         let mut written = [-200i32; 24];
         written[12] = REMOTE_GAIN_DUCK_THRESHOLD;
@@ -275,7 +275,7 @@ mod tests {
 
     #[test]
     fn write_unmute_restores_saved_gain() {
-        let mut mixer = mixer_with_source_at(12, SrcEntry::Analog(8));
+        let mut mixer = mixer_with_source_at(12, MixerSrcEntry::Analog(8));
         mixer.mutes_high[0] = true;
         mixer.src_pairs[6].params[0].gain_to_main = MIXER_INPUT_GAIN_MIN;
         let mut mirror = RemoteUserMuteMirror {
@@ -295,7 +295,7 @@ mod tests {
 
     #[test]
     fn write_ignores_trailing_extra_values() {
-        let mut mixer = mixer_with_source_at(12, SrcEntry::Analog(8));
+        let mut mixer = mixer_with_source_at(12, MixerSrcEntry::Analog(8));
         let mut mirror = RemoteUserMuteMirror::default();
         let mut written = vec![-200i32; 25];
         written[12] = MIXER_INPUT_GAIN_MIN;
