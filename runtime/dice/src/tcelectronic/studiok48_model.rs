@@ -122,6 +122,17 @@ impl CtlModel<(SndDice, FwNode)> for Studiok48Model {
 
         self.hw_state_ctl.load(card_cntr)?;
 
+        // Freshly registered elements start with zero/default values in the
+        // kernel. Push the state cached from the device so controls such as
+        // jack sense are correct before the first notification arrives.
+        let mut ids = Vec::new();
+        self.get_notified_elem_list(&mut ids);
+        for elem_id in ids {
+            // Some of these are firmware-owned and registered read-only, so a
+            // write is rejected; push everything that is writable.
+            let _ = self.sync_elem_value(card_cntr, &elem_id);
+        }
+
         Ok(())
     }
 
