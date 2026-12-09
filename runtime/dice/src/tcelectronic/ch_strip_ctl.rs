@@ -728,17 +728,22 @@ where
     _phantom: PhantomData<T>,
 }
 
-// Limit/GR meter as positive dB of reduction (0 = none … 12 = full scale).
-// Derived from wire input vs post-FX level — see read() mapping.
+// Limit/GR meter as positive dB of reduction. Both wire levels span −1000..0
+// (0.1 dB units), so reduction can reach 100 dB; the old 12 dB ceiling came
+// from upstream's −12..0 meter element and silently truncated real limiting.
 const LIMIT_METER_MIN: i32 = 0;
-const LIMIT_METER_MAX: i32 = 12;
+const LIMIT_METER_MAX: i32 = 100;
 const LIMIT_METER_STEP: i32 = 1;
 const LIMIT_METER_TLV: DbInterval = DbInterval {
     min: 0,
-    max: 1200,
+    max: 10000,
     linear: false,
     mute_avail: false,
 };
+
+fn limit_gr_db(input: i32, post_fx: i32) -> i32 {
+    ((input - post_fx) / 10).clamp(LIMIT_METER_MIN, LIMIT_METER_MAX)
+}
 
 const INOUT_METER_MIN: i32 = -1000;
 const INOUT_METER_MAX: i32 = 0;
@@ -865,10 +870,7 @@ where
                 let params = self.segment.data.as_ref();
                 let vals: Vec<i32> = params
                     .iter()
-                    .map(|param| {
-                        let gr_db = (param.input - param.limit) / 10;
-                        gr_db.clamp(LIMIT_METER_MIN, LIMIT_METER_MAX)
-                    })
+                    .map(|param| limit_gr_db(param.input, param.limit))
                     .collect();
                 elem_value.set_int(&vals);
                 Ok(true)
@@ -912,5 +914,13 @@ mod tests {
     fn live_inout_meter_value_passes_through() {
         assert_eq!(inout_meter_floor(-367), -367);
         assert_eq!(inout_meter_floor(-1), -1);
+    }
+
+    #[test]
+    fn limit_gr_is_not_truncated_at_twelve_db() {
+        // Measured with a hot sawtooth: input −80, post-FX −450 → 37 dB of
+        // reduction. The old 0..12 element clamped this to 12.
+        assert_eq!(limit_gr_db(-80, -450), 37);
+        assert_eq!(limit_gr_db(-111, -111), 0);
     }
 }
