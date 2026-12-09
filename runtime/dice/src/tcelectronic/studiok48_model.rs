@@ -1389,6 +1389,23 @@ impl MixerStateCtl {
         MixerSrcEntry::StreamB(13),
     ];
 
+    /// The channel strip effect can also be inserted on mixer output buses:
+    /// M.Mix (2), auxiliary mixers (4), and reverb returns (2).
+    const CH_STRIP_SRC_ENTRIES: [MixerSrcEntry; 61] = {
+        let mut entries = [MixerSrcEntry::Unused; 61];
+        let mut i = 0;
+        while i < Self::SRC_PAIR_ENTRIES.len() {
+            entries[i] = Self::SRC_PAIR_ENTRIES[i];
+            i += 1;
+        }
+        let mut ch = 0;
+        while ch < 8 {
+            entries[53 + ch] = MixerSrcEntry::Mixer(ch);
+            ch += 1;
+        }
+        entries
+    };
+
     const OUT_LABELS: [&'static str; 3] = ["Main-1/2", "Aux-1/2", "Aux-3/4"];
     const SEND_TARGET_LABELS: [&'static str; 3] = ["Reverb-1/2", "Aux-1/2", "Aux-3/4"];
 
@@ -1427,6 +1444,8 @@ impl MixerStateCtl {
         let ch_labels = generate_channel_labels("Mixer-source", self.0.data.src_pairs.len() * 2);
         let item_labels =
             elements_to_string_vector(&Self::SRC_PAIR_ENTRIES, mixer_src_entry_to_string);
+        let strip_item_labels =
+            elements_to_string_vector(&Self::CH_STRIP_SRC_ENTRIES, mixer_src_entry_to_string);
         self.state_add_elem_enum(card_cntr, SRC_ENTRY_NAME, 1, ch_labels.len(), &item_labels)?;
         self.state_add_elem_level(card_cntr, SRC_GAIN_NAME, 1, ch_labels.len())?;
         self.state_add_elem_pan(card_cntr, SRC_PAN_NAME, 1, ch_labels.len())?;
@@ -1448,7 +1467,13 @@ impl MixerStateCtl {
         let labels = generate_channel_pair_labels("Channel-strip", 2);
         self.state_add_elem_bool(card_cntr, CH_STRIP_AS_PLUGIN_NAME, 1, labels.len())?;
         let labels = generate_channel_labels("Channel-strip", 4);
-        self.state_add_elem_enum(card_cntr, CH_STRIP_SRC_NAME, 1, labels.len(), &item_labels)?;
+        self.state_add_elem_enum(
+            card_cntr,
+            CH_STRIP_SRC_NAME,
+            1,
+            labels.len(),
+            &strip_item_labels,
+        )?;
         self.state_add_elem_bool(card_cntr, CH_STRIP_23_AT_MID_RATE, 1, 1)?;
 
         self.state_add_elem_bool(card_cntr, MIXER_ENABLE_NAME, 1, 1)?;
@@ -1645,7 +1670,9 @@ impl MixerStateCtl {
                 let vals: Vec<u32> = params
                     .ch_strip_src
                     .iter()
-                    .map(|src| src_index_in(src, &Self::SRC_PAIR_ENTRIES, "channel strip source"))
+                    .map(|src| {
+                        src_index_in(src, &Self::CH_STRIP_SRC_ENTRIES, "channel strip source")
+                    })
                     .collect::<Result<_, _>>()?;
                 elem_value.set_enum(&vals);
                 Ok(true)
@@ -1936,7 +1963,7 @@ impl MixerStateCtl {
                     .zip(elem_value.enumerated())
                     .try_for_each(|(src, &val)| {
                         let pos = val as usize;
-                        element_at_or_error(&Self::SRC_PAIR_ENTRIES, pos, "ch strip source")
+                        element_at_or_error(&Self::CH_STRIP_SRC_ENTRIES, pos, "ch strip source")
                             .map(|&s| *src = s)
                     })?;
                 let res = Studiok48Protocol::update_partial_segment(
@@ -2121,6 +2148,15 @@ fn mixer_src_entry_to_string(entry: &MixerSrcEntry) -> String {
         MixerSrcEntry::Adat(ch) => format!("ADAT-{}", ch + 1),
         MixerSrcEntry::StreamA(ch) => format!("Stream-A-{}", ch + 1),
         MixerSrcEntry::StreamB(ch) => format!("Stream-B-{}", ch + 1),
+        MixerSrcEntry::Mixer(ch) => {
+            if *ch < 2 {
+                format!("Mixer-{}", ch + 1)
+            } else if *ch < 6 {
+                format!("Aux-{}", ch - 1)
+            } else {
+                format!("Reverb-{}", ch - 5)
+            }
+        }
     }
 }
 

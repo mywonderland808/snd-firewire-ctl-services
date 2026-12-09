@@ -790,6 +790,11 @@ pub enum MixerSrcEntry {
     StreamA(usize),
     /// For stream B 0..13.
     StreamB(usize),
+    /// For mixer output buses 0..7: M.Mix, auxiliary mixers, reverb returns.
+    ///
+    /// TC Near allows the channel strip effect to be inserted on these buses,
+    /// although they are not valid as the source of a mixer input.
+    Mixer(usize),
 }
 
 impl Default for MixerSrcEntry {
@@ -807,6 +812,7 @@ impl From<&MixerSrcEntry> for SrcEntry {
             MixerSrcEntry::Adat(ch) => SrcEntry::Adat(ch),
             MixerSrcEntry::StreamA(ch) => SrcEntry::StreamA(ch),
             MixerSrcEntry::StreamB(ch) => SrcEntry::StreamB(ch),
+            MixerSrcEntry::Mixer(ch) => SrcEntry::Mixer(ch),
         }
     }
 }
@@ -833,6 +839,20 @@ fn serialize_mixer_src_entry(entry: &MixerSrcEntry, raw: &mut [u8]) -> Result<()
 fn deserialize_mixer_src_entry(entry: &mut MixerSrcEntry, raw: &[u8]) -> Result<(), String> {
     let mut src = SrcEntry::default();
     deserialize_src_entry(&mut src, raw).map(|_| *entry = MixerSrcEntry::from(src))
+}
+
+/// Deserialize the source of a channel strip effect.
+///
+/// Unlike mixer inputs, the effect can be inserted on mixer output buses, so
+/// keep the mixer-bus entries instead of collapsing them to Unused.
+pub fn deserialize_strip_src_entry(entry: &mut MixerSrcEntry, raw: &[u8]) -> Result<(), String> {
+    let mut src = SrcEntry::default();
+    deserialize_src_entry(&mut src, raw)?;
+    *entry = match src {
+        SrcEntry::Mixer(ch) => MixerSrcEntry::Mixer(ch),
+        other => MixerSrcEntry::from(other),
+    };
+    Ok(())
 }
 
 /// Source of physical output.
@@ -1191,7 +1211,7 @@ impl TcKonnektSegmentSerdes<StudioMixerState> for Studiok48Protocol {
             .enumerate()
             .try_for_each(|(i, entry)| {
                 let pos = 744 + i * 4;
-                deserialize_mixer_src_entry(entry, &raw[pos..(pos + 4)])
+                deserialize_strip_src_entry(entry, &raw[pos..(pos + 4)])
             })?;
         deserialize_bool(&mut params.ch_strip_23_at_mid_rate, &raw[760..764]);
         deserialize_out_pair(&mut params.mixer_out[0], &raw[764..776])?;
@@ -2102,6 +2122,33 @@ mod test {
         state.src_pairs[0].params[0].gain_to_main = MIXER_OUT_VOL_MIN;
         state.enabled = true;
         assert_segment_roundtrip(&state);
+    }
+
+    /// Fabrik C can be inserted on M.Mix, the auxiliary mixers and the reverb
+    /// returns. Those wire values must survive the mixer-state roundtrip.
+    #[test]
+    fn studio_strip_source_keeps_mixer_bus_entries() {
+        let mut state = StudioMixerState::default();
+        for (i, ch) in (0..4).enumerate() {
+            state.ch_strip_src[i] = MixerSrcEntry::Mixer(ch);
+        }
+        assert_segment_roundtrip(&state);
+
+        // All eight bus values survive the strip-source serde.
+        for ch in 0..8 {
+            let mut raw = [0u8; 4];
+            serialize_mixer_src_entry(&MixerSrcEntry::Mixer(ch), &mut raw).unwrap();
+            let mut entry = MixerSrcEntry::Unused;
+            deserialize_strip_src_entry(&mut entry, &raw).unwrap();
+            assert_eq!(entry, MixerSrcEntry::Mixer(ch));
+        }
+
+        // Mixer inputs intentionally keep collapsing these to Unused.
+        let mut raw = vec![0u8; segment_size::<StudioMixerState>()];
+        serialize_mixer_src_entry(&MixerSrcEntry::Mixer(3), &mut raw[744..748]).unwrap();
+        let mut entry = MixerSrcEntry::Unused;
+        deserialize_mixer_src_entry(&mut entry, &raw[744..748]).unwrap();
+        assert_eq!(entry, MixerSrcEntry::Unused);
     }
 
     /// Channel-indexed mute bits 0–23 share one little-endian u32 at offset 672.
