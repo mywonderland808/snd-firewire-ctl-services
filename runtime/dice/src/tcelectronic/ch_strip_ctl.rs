@@ -885,19 +885,10 @@ where
             GAIN_METER_NAME => {
                 let idx = elem_id.index() as usize;
                 let params = self.segment.data.as_ref();
-                // Firmware leaves inactive band meters at 0 (which would read as
-                // mid-scale on −240..180). Treat 0 as the −24 dB floor.
-                let vals: Vec<i32> = params
-                    .iter()
-                    .map(|param| {
-                        let g = param.gains[idx];
-                        if g == 0 {
-                            GAIN_METER_MIN
-                        } else {
-                            g
-                        }
-                    })
-                    .collect();
+                // Band gain/GR is centred at 0 dB: raw 0 means no gain
+                // reduction, not an inactive band. TC Near centres its GR bars
+                // at 0 dB as well, so unlike the level meters this is not floored.
+                let vals: Vec<i32> = params.iter().map(|param| param.gains[idx]).collect();
                 elem_value.set_int(&vals);
                 Ok(true)
             }
