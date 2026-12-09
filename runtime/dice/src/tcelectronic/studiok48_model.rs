@@ -3296,6 +3296,12 @@ mod tests {
             notify_flag::<StudioRemoteMeter>(),
             notify_flag::<StudioPhysOut>()
         );
+        // The remote segment notify bit (0x00020000) carries program/remote state,
+        // not live remote-controller events (0x08000000).
+        assert_ne!(
+            STUDIO_REMOTE_CONTROLLER_NOTIFY_FLAG,
+            notify_flag::<StudioRemote>()
+        );
     }
 
     #[test]
