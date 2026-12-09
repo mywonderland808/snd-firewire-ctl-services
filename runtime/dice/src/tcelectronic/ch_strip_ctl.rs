@@ -166,9 +166,7 @@ where
     U: Debug + Clone + AsRef<[ChStripState]> + AsMut<[ChStripState]>,
 {
     pub fn are_bypassed(&self) -> bool {
-        // Skip meter FireWire reads only when every strip is bypassed. Using
-        // "any bypassed" (old find/is_some) froze all ch-strip meters whenever
-        // Studio2 was bypassed while Studio1 was still active.
+        // Callers skip ch-strip meter FireWire reads when every strip is bypassed.
         self.segment.data.as_ref().iter().all(|s| s.bypass)
     }
 

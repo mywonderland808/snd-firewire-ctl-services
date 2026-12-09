@@ -512,9 +512,8 @@ impl NotifyModel<(SndDice, FwNode), u32> for Studiok48Model {
         }
 
         if msg & STUDIO_REMOTE_CONTROLLER_NOTIFY_FLAG > 0 {
-            // Remote encoder Master/Dim live in phys-out; remote-controller notify
-            // alone does not set STUDIO_PHYS_OUT_NOTIFY_FLAG (0x00100000), so
-            // force-cache phys-out like mixer_state (USER mute/gain path).
+            // Master/Dim live in phys-out but raise remote-controller notify
+            // (0x08000000), not PHYS_OUT — force-cache affected segments on that bit.
             self.remote_meter_ctl
                 .parse_notification(&self.req, node, msg, TIMEOUT_MS)?;
             self.mixer_state_ctl
