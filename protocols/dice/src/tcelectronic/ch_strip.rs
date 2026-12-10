@@ -83,7 +83,7 @@ pub struct CompState {
     pub input_gain: u32,
     /// The gain of output. 0..360 (-18.0..18.0 dB).
     pub make_up_gain: u32,
-    /// Whether three bands are available or not.
+    /// Band mode: true = FULL BAND, false = 3-BAND (TC Near selector).
     pub full_band_enabled: bool,
     /// The amount to control for low/mid/high frequencies. 0..200 (-100.0..+100.0 %)
     pub ctl: [u32; 3],
@@ -105,7 +105,7 @@ pub struct DeesserState {
 pub struct EqState {
     /// Whether to enable equalizer.
     pub enabled: bool,
-    /// The bandwidth. 0..39
+    /// BW/TYPE control. 0..39; selects the filter type (Butterworth/Bessel/Shelve/…).
     pub bandwidth: u32,
     /// The gain. 0..240 (-12.0..+12.0 dB)
     pub gain: u32,
@@ -117,7 +117,7 @@ pub struct EqState {
 /// State of limitter part.
 #[derive(Default, Debug, Copy, Clone, PartialEq, Eq)]
 pub struct LimitterState {
-    /// The threshold to limit. 0..72 (-18.0..+18.0)
+    /// The threshold to limit. 0..72 (-12.0..0.0 dB); TC Near range is 0…-12 dB.
     pub threshold: u32,
 }
 
