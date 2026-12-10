@@ -392,6 +392,34 @@ impl CardCntr {
         Ok(elem_id_list.remove(0))
     }
 
+    fn elem_info_differs(requested: &ElemInfo, existing: &ElemInfo) -> bool {
+        use ElemInfo as E;
+        if requested.as_ref().elem_type() != existing.as_ref().elem_type() {
+            return true;
+        }
+        match (requested, existing) {
+            (E::Enumerated(a), E::Enumerated(b)) => {
+                a.value_count() != b.value_count() || a.labels() != b.labels()
+            }
+            (E::Integer(a), E::Integer(b)) => {
+                a.value_count() != b.value_count()
+                    || a.value_min() != b.value_min()
+                    || a.value_max() != b.value_max()
+                    || a.value_step() != b.value_step()
+            }
+            (E::Integer64(a), E::Integer64(b)) => {
+                a.value_count() != b.value_count()
+                    || a.value_min() != b.value_min()
+                    || a.value_max() != b.value_max()
+                    || a.value_step() != b.value_step()
+            }
+            (E::Boolean(a), E::Boolean(b)) => a.value_count() != b.value_count(),
+            (E::Bytes(a), E::Bytes(b)) => a.value_count() != b.value_count(),
+            (E::Iec60958(_), E::Iec60958(_)) => false,
+            _ => true,
+        }
+    }
+
     fn register_elems<O: AsRef<ElemInfoCommon>>(
         &mut self,
         elem_id: &ElemId,
@@ -401,6 +429,7 @@ impl CardCntr {
         unlock: bool,
     ) -> Result<Vec<ElemId>, Error> {
         let _enter = debug_span!("register").entered();
+        let requested = ElemInfo::from(elem_info.as_ref().clone());
 
         // If already registered, reuse them if possible.
         let elem_id_list = self.card.elem_id_list()?;
@@ -413,9 +442,21 @@ impl CardCntr {
                     eid.iface() == elem_id.iface()
                 }).collect();
 
-                // Orphans from a killed ctl-service (or an elem_count bump) can leave
-                // the wrong number of elements. Replace when nothing owns/locks them.
-                if elem_id_list.len() != elem_count {
+                // Orphans from a killed ctl-service (or a definition change) can keep
+                // stale labels or ranges. Compare only the semantic definition: the
+                // kernel drops VOLATILE and adds OWNER/LOCK to the access flags, so
+                // comparing those would re-add every control on every start.
+                let mut replace = elem_id_list.len() != elem_count;
+                if !replace {
+                    for eid in &elem_id_list {
+                        let info = self.card.elem_info(eid)?;
+                        if Self::elem_info_differs(&requested, &info) {
+                            replace = true;
+                            break;
+                        }
+                    }
+                }
+                if replace {
                     let mut replaceable = true;
                     for eid in &elem_id_list {
                         let info = self.card.elem_info(eid)?;
@@ -429,7 +470,7 @@ impl CardCntr {
                     }
                     if !replaceable {
                         let label = format!(
-                            "{} is already added however the count is unexpected.",
+                            "{} is already added but its definition is stale.",
                             elem_id.name()
                         );
                         return Err(Error::new(FileError::Inval, &label));
@@ -786,5 +827,63 @@ impl CardCntr {
                     res
                 })
         })
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn elem_info_differs_detects_stale_definition() {
+        let labels = ElemInfoEnumerated::new();
+        labels.set_value_count(2);
+        labels.set_labels(&["Unused", "Analog-1"]);
+        let same = ElemInfoEnumerated::new();
+        same.set_value_count(2);
+        same.set_labels(&["Unused", "Analog-1"]);
+        let stale = ElemInfoEnumerated::new();
+        stale.set_value_count(2);
+        stale.set_labels(&["Unused"]);
+
+        let labels = ElemInfo::Enumerated(labels);
+        assert!(!CardCntr::elem_info_differs(
+            &labels,
+            &ElemInfo::Enumerated(same)
+        ));
+        assert!(CardCntr::elem_info_differs(
+            &labels,
+            &ElemInfo::Enumerated(stale)
+        ));
+
+        let widened = ElemInfoInteger::new();
+        widened.set_value_count(1);
+        widened.set_value_min(0);
+        widened.set_value_max(100);
+        widened.set_value_step(1);
+        let clamped = ElemInfoInteger::new();
+        clamped.set_value_count(1);
+        clamped.set_value_min(0);
+        clamped.set_value_max(12);
+        clamped.set_value_step(1);
+
+        let widened = ElemInfo::Integer(widened);
+        assert!(CardCntr::elem_info_differs(
+            &widened,
+            &ElemInfo::Integer(clamped)
+        ));
+
+        // Access flags are not part of the semantic definition: the kernel
+        // drops VOLATILE and adds OWNER/LOCK, so a difference must not trigger
+        // a replacement.
+        let kernel = ElemInfoInteger::new();
+        kernel.set_value_count(1);
+        kernel.set_value_min(0);
+        kernel.set_value_max(100);
+        kernel.set_value_step(1);
+        kernel.set_access(
+            ElemAccessFlag::READ | ElemAccessFlag::WRITE | ElemAccessFlag::TLV_READ,
+        );
+        assert!(!CardCntr::elem_info_differs(&widened, &ElemInfo::Integer(kernel)));
     }
 }
