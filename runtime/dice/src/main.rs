@@ -315,6 +315,11 @@ impl DiceRuntime {
     }
 
     fn start_interval_timer(&mut self) -> Result<(), Error> {
+        // listen() may start the timer when orphaned `metering` is already on;
+        // a later write of on must not recreate the dispatcher.
+        if self.timer.is_some() {
+            return Ok(());
+        }
         let mut dispatcher = Dispatcher::run(Self::TIMER_DISPATCHER_NAME.to_string())?;
         let tx = self.tx.clone();
         dispatcher.attach_interval_handler(Self::TIMER_INTERVAL, move || {
