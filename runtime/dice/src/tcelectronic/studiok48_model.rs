@@ -1344,6 +1344,23 @@ impl MixerStateCtl {
         MonitorSrcPairMode::Fixed,
     ];
 
+    /// Accept unchanged Fixed entries; reject only transitions into or out of Fixed.
+    fn validate_src_pair_mode_write(
+        current: MonitorSrcPairMode,
+        requested: MonitorSrcPairMode,
+        pos: usize,
+    ) -> Result<(), Error> {
+        if requested == MonitorSrcPairMode::Fixed && current != MonitorSrcPairMode::Fixed {
+            let msg = format!("The fixed mode is not newly available: {}", pos);
+            Err(Error::new(FileError::Inval, &msg))
+        } else if current == MonitorSrcPairMode::Fixed && requested != MonitorSrcPairMode::Fixed {
+            let msg = format!("The source of mixer is immutable: {}", pos);
+            Err(Error::new(FileError::Inval, &msg))
+        } else {
+            Ok(())
+        }
+    }
+
     const SRC_PAIR_ENTRIES: [MixerSrcEntry; 53] = [
         MixerSrcEntry::Unused,
         MixerSrcEntry::Analog(0),
@@ -1719,20 +1736,9 @@ impl MixerStateCtl {
                             *element_at_or_error(&Self::SRC_PAIR_MODES, pos, "mixer source pair")?;
                         // The UI writes the whole pair-mode array; unchanged Fixed
                         // pairs must be accepted, only changing them is forbidden.
-                        if mode == MonitorSrcPairMode::Fixed
-                            && pair.mode != MonitorSrcPairMode::Fixed
-                        {
-                            let msg = format!("The fixed mode is not newly available: {}", pos);
-                            Err(Error::new(FileError::Inval, &msg))
-                        } else if pair.mode == MonitorSrcPairMode::Fixed
-                            && mode != MonitorSrcPairMode::Fixed
-                        {
-                            let msg = format!("The source of mixer is immutable: {}", pos);
-                            Err(Error::new(FileError::Inval, &msg))
-                        } else {
+                        Self::validate_src_pair_mode_write(pair.mode, mode, pos).map(|_| {
                             pair.mode = mode;
-                            Ok(())
-                        }
+                        })
                     })?;
                 let res = Studiok48Protocol::update_partial_segment(
                     req,
@@ -3397,5 +3403,16 @@ mod tests {
 
         model.test_clear_remote_gain_shadow();
         assert!(model.test_saved_remote_gain(12).is_none());
+    }
+
+    #[test]
+    fn src_pair_mode_write_accepts_unchanged_fixed() {
+        use MonitorSrcPairMode as M;
+        assert!(MixerStateCtl::validate_src_pair_mode_write(M::Fixed, M::Fixed, 0).is_ok());
+        assert!(MixerStateCtl::validate_src_pair_mode_write(M::Active, M::Inactive, 1).is_ok());
+        assert!(MixerStateCtl::validate_src_pair_mode_write(M::Inactive, M::Active, 2).is_ok());
+        assert!(MixerStateCtl::validate_src_pair_mode_write(M::Active, M::Fixed, 3).is_err());
+        assert!(MixerStateCtl::validate_src_pair_mode_write(M::Fixed, M::Active, 4).is_err());
+        assert!(MixerStateCtl::validate_src_pair_mode_write(M::Fixed, M::Inactive, 5).is_err());
     }
 }
