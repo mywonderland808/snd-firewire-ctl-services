@@ -114,6 +114,19 @@ impl RuntimeOperation<u32> for DiceRuntime {
         if self.model.measured_elem_list.len() > 0 {
             let elem_id = ElemId::new_by_name(ElemIfaceType::Mixer, 0, 0, Self::TIMER_NAME, 0);
             let _ = self.card_cntr.add_bool_elems(&elem_id, 1, 1, true)?;
+            // The timer is normally started by a write event on `metering`. On a
+            // service restart the element can already be on (orphaned from the
+            // previous instance), so no event arrives — start it here instead.
+            let mut elem_value = ElemValue::new();
+            if self
+                .card_cntr
+                .card
+                .read_elem_value(&elem_id, &mut elem_value)
+                .is_ok()
+                && elem_value.boolean()[0]
+            {
+                self.start_interval_timer()?;
+            }
         }
         if self.model.needs_background_timer() {
             self.start_background_timer()?;
