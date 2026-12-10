@@ -1717,10 +1717,16 @@ impl MixerStateCtl {
                         let pos = val as usize;
                         let mode =
                             *element_at_or_error(&Self::SRC_PAIR_MODES, pos, "mixer source pair")?;
-                        if mode == MonitorSrcPairMode::Fixed {
+                        // The UI writes the whole pair-mode array; unchanged Fixed
+                        // pairs must be accepted, only changing them is forbidden.
+                        if mode == MonitorSrcPairMode::Fixed
+                            && pair.mode != MonitorSrcPairMode::Fixed
+                        {
                             let msg = format!("The fixed mode is not newly available: {}", pos);
                             Err(Error::new(FileError::Inval, &msg))
-                        } else if pair.mode == MonitorSrcPairMode::Fixed {
+                        } else if pair.mode == MonitorSrcPairMode::Fixed
+                            && mode != MonitorSrcPairMode::Fixed
+                        {
                             let msg = format!("The source of mixer is immutable: {}", pos);
                             Err(Error::new(FileError::Inval, &msg))
                         } else {
