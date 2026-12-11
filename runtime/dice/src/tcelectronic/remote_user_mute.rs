@@ -164,7 +164,10 @@ impl RemoteUserMuteMirror {
                 params.mutes_high[high] = true;
                 if let (Some(m), Some(h)) = (mate, mate_high) {
                     if h < params.mutes_high.len() {
-                        if self.saved_gains[m].is_none() && gain_to_main(params, m) > MIXER_INPUT_GAIN_MIN {
+                        // Record the mate even when it is already at MIN. Its saved
+                        // level may be intentional; on unmute the UI sends MIN for
+                        // the mate, so the shadow is the only way to preserve it.
+                        if self.saved_gains[m].is_none() {
                             self.saved_gains[m] = Some(gain_to_main(params, m));
                         }
                         set_gain_to_main(params, m, MIXER_INPUT_GAIN_MIN);
@@ -314,6 +317,35 @@ mod tests {
         assert!(mixer.mutes_high[3], "linked mate is muted too");
         assert_eq!(mirror.saved_gains[14], Some(-200));
         assert_eq!(mirror.saved_gains[15], Some(-200));
+    }
+
+    #[test]
+    fn mute_saves_mate_already_at_min() {
+        let mut mixer = mixer_with_linked_pair(14, MixerSrcEntry::Analog(8));
+        mixer.src_pairs[7].params[1].gain_to_main = MIXER_INPUT_GAIN_MIN;
+        let mut mirror = RemoteUserMuteMirror::default();
+
+        let mut written = [-200i32; 24];
+        written[14] = MIXER_INPUT_GAIN_MIN;
+        mirror.apply_mixer_input_gain_write(&mut mixer, &written);
+        assert_eq!(mirror.saved_gains[14], Some(-200));
+        assert_eq!(
+            mirror.saved_gains[15],
+            Some(MIXER_INPUT_GAIN_MIN),
+            "mate at floor must still be shadowed"
+        );
+
+        // UI unmute: primary restored, mate still at MIN in the RMW payload.
+        let mut written = [-1000i32; 24];
+        written[14] = -200;
+        mirror.apply_mixer_input_gain_write(&mut mixer, &written);
+        assert_eq!(mixer.src_pairs[7].params[0].gain_to_main, -200);
+        assert_eq!(
+            mixer.src_pairs[7].params[1].gain_to_main,
+            MIXER_INPUT_GAIN_MIN,
+            "intentional mate minimum must survive unmute"
+        );
+        assert!(mirror.saved_gains[15].is_none());
     }
 
     #[test]
