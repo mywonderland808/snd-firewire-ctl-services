@@ -3377,7 +3377,7 @@ mod tests {
     }
 
     #[test]
-    fn mixer_input_gain_overlays_user_remote_meter_latch() {
+    fn stale_user_remote_meter_latch_is_not_a_device_mute() {
         let mut model = Studiok48Model::default();
         model.test_user_assign(2, MixerSrcEntry::Analog(8));
         model.test_mixer_source_at(12, MixerSrcEntry::Analog(8), -200);
@@ -3386,7 +3386,7 @@ mod tests {
         let elem_id = ElemId::new_by_name(ElemIfaceType::Mixer, 0, 0, SRC_GAIN_NAME, 0);
         let mut val = ElemValue::new();
         assert!(model.read(&elem_id, &mut val).unwrap());
-        assert_eq!(val.int()[12], MixerStateCtl::LEVEL_MIN);
+        assert_eq!(val.int()[12], -200);
     }
 
     #[test]
