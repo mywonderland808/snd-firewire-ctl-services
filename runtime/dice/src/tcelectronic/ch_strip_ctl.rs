@@ -95,8 +95,10 @@ fn src_type_to_str(t: &ChStripSrcType) -> &'static str {
     }
 }
 
+// Wire scale for TC Near gain controls is 0.1 dB with 180 = 0 dB
+// (raw 0…360 → −18…+18 dB). The TLV below already uses that scale.
 const COMP_GAIN_MIN: i32 = 0;
-const COMP_GAIN_MAX: i32 = 36;
+const COMP_GAIN_MAX: i32 = 360;
 const COMP_GAIN_STEP: i32 = 1;
 const COMP_GAIN_TLV: DbInterval = DbInterval {
     min: -1800,
@@ -922,5 +924,13 @@ mod tests {
         // reduction. The old 0..12 element clamped this to 12.
         assert_eq!(limit_gr_db(-80, -450), 37);
         assert_eq!(limit_gr_db(-111, -111), 0);
+    }
+
+    #[test]
+    fn comp_gain_range_matches_wire_scale() {
+        // The protocol documents 0..360 (0.1 dB steps, 180 = 0 dB). The old
+        // ALSA range of 0..36 prevented representing TC Near's 0 dB writes.
+        assert_eq!((COMP_GAIN_MIN, COMP_GAIN_MAX, COMP_GAIN_STEP), (0, 360, 1));
+        assert_eq!((COMP_GAIN_TLV.min, COMP_GAIN_TLV.max), (-1800, 1800));
     }
 }
