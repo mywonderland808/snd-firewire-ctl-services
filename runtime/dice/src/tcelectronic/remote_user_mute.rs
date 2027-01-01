@@ -157,7 +157,8 @@ impl RemoteUserMuteMirror {
             let pair_duck = Self::is_duck_write(val);
 
             if pair_duck {
-                if self.saved_gains[ch].is_none() && gain_to_main(params, ch) > MIXER_INPUT_GAIN_MIN {
+                if self.saved_gains[ch].is_none() && gain_to_main(params, ch) > MIXER_INPUT_GAIN_MIN
+                {
                     self.saved_gains[ch] = Some(gain_to_main(params, ch));
                 }
                 set_gain_to_main(params, ch, MIXER_INPUT_GAIN_MIN);
@@ -189,10 +190,8 @@ impl RemoteUserMuteMirror {
                     if h < params.mutes_high.len() {
                         // A full-array write may carry an explicit mate level; an
                         // overlay RMW still has the mate at MIN, so use the shadow.
-                        let explicit_mate = written
-                            .get(m)
-                            .copied()
-                            .filter(|v| !Self::is_duck_write(*v));
+                        let explicit_mate =
+                            written.get(m).copied().filter(|v| !Self::is_duck_write(*v));
                         let mate_restore = if let Some(v) = explicit_mate {
                             self.saved_gains[m] = None;
                             v
@@ -341,8 +340,7 @@ mod tests {
         mirror.apply_mixer_input_gain_write(&mut mixer, &written);
         assert_eq!(mixer.src_pairs[7].params[0].gain_to_main, -200);
         assert_eq!(
-            mixer.src_pairs[7].params[1].gain_to_main,
-            MIXER_INPUT_GAIN_MIN,
+            mixer.src_pairs[7].params[1].gain_to_main, MIXER_INPUT_GAIN_MIN,
             "intentional mate minimum must survive unmute"
         );
         assert!(mirror.saved_gains[15].is_none());

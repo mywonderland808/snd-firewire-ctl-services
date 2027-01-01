@@ -881,9 +881,10 @@ mod tests {
         kernel.set_value_min(0);
         kernel.set_value_max(100);
         kernel.set_value_step(1);
-        kernel.set_access(
-            ElemAccessFlag::READ | ElemAccessFlag::WRITE | ElemAccessFlag::TLV_READ,
-        );
-        assert!(!CardCntr::elem_info_differs(&widened, &ElemInfo::Integer(kernel)));
+        kernel.set_access(ElemAccessFlag::READ | ElemAccessFlag::WRITE | ElemAccessFlag::TLV_READ);
+        assert!(!CardCntr::elem_info_differs(
+            &widened,
+            &ElemInfo::Integer(kernel)
+        ));
     }
 }
